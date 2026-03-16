@@ -1,69 +1,3 @@
-//package com.example.faceRecog;
-//
-//import org.opencv.core.*;
-////import org.opencv.imgcodecs.Imgcodecs;
-//import org.opencv.imgproc.Imgproc;
-//import org.opencv.videoio.VideoCapture;
-//import org.opencv.objdetect.CascadeClassifier;
-//import org.springframework.stereotype.Service;
-//import org.opencv.highgui.HighGui;
-////import org.opencv.face.LBPHFaceRecognizer;
-//
-//import jakarta.annotation.PostConstruct;
-//
-//import java.io.File;
-//import java.util.ArrayList;
-//import java.util.HashMap;
-//import java.util.List;
-//import java.util.Map;
-//
-//@Service
-//public class FaceRecognitionService {
-//
-//    @PostConstruct
-//    public void startAgent() {
-//
-//        System.out.println("Starting Face Recognition Agent");
-//
-//        CascadeClassifier faceDetector =
-//                new CascadeClassifier("src/main/resources/haarcascade_frontalface_alt.xml");
-//
-//        VideoCapture camera = new VideoCapture(0);
-//
-//        Mat frame = new Mat();
-//
-//        while (true) {
-//
-//            if (camera.read(frame)) {
-//
-//                MatOfRect faceDetections = new MatOfRect();
-//
-//                faceDetector.detectMultiScale(frame, faceDetections);
-//
-//                for (Rect rect : faceDetections.toArray()) {
-//
-//                    System.out.println(
-//                            "Face detected at x=" + rect.x +
-//                                    " y=" + rect.y +
-//                                    " width=" + rect.width +
-//                                    " height=" + rect.height
-//                    );
-//
-//                    Imgproc.rectangle(
-//                            frame,
-//                            new Point(rect.x, rect.y),
-//                            new Point(rect.x + rect.width, rect.y + rect.height),
-//                            new Scalar(0, 255, 0)
-//                    );
-//                }
-//                HighGui.imshow("Face Detection", frame);
-//                HighGui.waitKey(1);
-//            }
-//        }
-//    }
-//}
-
-
 package com.example.faceRecog;
 
 import jakarta.annotation.PostConstruct;
@@ -105,10 +39,6 @@ public class FaceRecognitionService {
 
             Net embedder = Dnn.readNetFromTorch(modelPath);
 
-//            Net embedder = Dnn.readNetFromTorch(
-//                    "src/main/resources/model/openface_nn4.small2.v1.t7");
-//            logger.debug("FaceNet model loaded");
-
             Map<String, List<Mat>> knownEmbeddings = new HashMap<>();
             logger.debug("Created knownEmbeddings map");
 
@@ -147,15 +77,18 @@ public class FaceRecognitionService {
                     embedder.setInput(blob);
                     logger.debug("Set input to FaceNet");
 
-                    Mat embedding = embedder.forward();
-                    logger.debug("Generated embedding");
+//                    Mat embedding = embedder.forward();
+//                    logger.debug("Generated embedding");
+
+                    Mat embedding = embedder.forward().clone();
+                    personEmbeddings.add(embedding);
 
                     personEmbeddings.add(embedding);
                     logger.debug("Added embedding to list");
                 }
 
                 knownEmbeddings.put(person.getName(), personEmbeddings);
-                logger.debug("Stored embeddings for person {}", person.getName());
+                logger.info("Stored embeddings for person {}, embedding = {}", person.getName(),personEmbeddings);
             }
 
             logger.info("Completed loading all face embeddings");
@@ -216,7 +149,9 @@ public class FaceRecognitionService {
                         embedder.setInput(blob);
                         logger.debug("Set FaceNet input");
 
-                        Mat embedding = embedder.forward();
+//                        Mat embedding = embedder.forward();
+                        Mat embedding = embedder.forward().clone();
+//                        personEmbeddings.add(embedding);
                         logger.debug("Generated face embedding");
 
                         String bestMatch = "Unknown";
@@ -230,6 +165,7 @@ public class FaceRecognitionService {
 
                                 double score = cosineDistance(embedding, known);
                                 logger.debug("Calculated cosine similarity: {}", score);
+                                logger.info("Comparing with {} score {}", entry.getKey(), score);
 
                                 if (score > bestScore) {
 
@@ -241,7 +177,7 @@ public class FaceRecognitionService {
                             }
                         }
 
-                        if (bestScore < 0.6) {
+                        if (bestScore < 0.45) {
 
                             bestMatch = "Unknown";
                             logger.debug("Confidence below threshold, marked Unknown");
